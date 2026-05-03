@@ -1,0 +1,16 @@
+{
+  "name": "Priya",
+  "language": "en",
+  "role_context": "Senior Backend Engineer on the Payments Platform team. Heavy Python + Postgres + event-driven systems.",
+  "technical_prompt": "Design a URL shortener handling 10k writes/sec and 100k reads/sec globally, with analytics.",
+  "resume": {
+    "current_role": "Backend Engineer at Acme Fintech (3 years)",
+    "highlights": [
+      "Rebuilt idempotency layer for payment webhooks, cut duplicate charges 97%",
+      "Led migration from RabbitMQ to Kafka for 40M daily events",
+      "Owns the reconciliation service (Python, Postgres, Airflow)"
+    ],
+    "prior": "Associate SWE at BigCo (2 years)",
+    "education": "BTech CSE, IIT Madras"
+  }
+}

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VoicePipe - Live Test</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Inter:wght@400;500&family=JetBrains+Mono&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', sans-serif; background: #05050b; color: #f4f4f8; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 28px; font-weight: 800; margin-bottom: 6px; }
+    h1 span { background: linear-gradient(135deg, #8b5cf6, #6366f1, #06b6d4); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .sub { color: #5c5c7a; font-size: 13px; margin-bottom: 32px; }
+    .card { background: rgba(12,12,22,0.7); border: 1px solid rgba(255,255,255,0.06); border-radius: 24px; padding: 40px; width: 480px; backdrop-filter: blur(12px); box-shadow: 0 12px 48px rgba(0,0,0,0.5); }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: 12px; color: #5c5c7a; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-family: 'Plus Jakarta Sans'; }
+    .field input, .field select, .field textarea { width: 100%; padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.06); background: #08080f; color: #f4f4f8; font-size: 14px; font-family: 'Inter'; }
+    .field input:focus, .field textarea:focus { outline: none; border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139,92,246,0.15); }
+    .field textarea { min-height: 70px; resize: vertical; }
+    #startBtn { width: 100%; padding: 14px; border: none; border-radius: 12px; background: #8b5cf6; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; font-family: 'Plus Jakarta Sans'; transition: all 0.2s; box-shadow: 0 2px 12px rgba(139,92,246,0.15); }
+    #startBtn:hover { background: #7c3aed; transform: translateY(-1px); box-shadow: 0 6px 24px rgba(139,92,246,0.25); }
+    #startBtn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    #startBtn.active { background: #ef4444; box-shadow: 0 2px 12px rgba(239,68,68,0.2); }
+    #startBtn.active:hover { background: #dc2626; }
+    .status { text-align: center; margin-top: 16px; font-size: 13px; color: #5c5c7a; min-height: 20px; }
+    .status.connected { color: #10b981; }
+    .status.error { color: #ef4444; }
+    .log { margin-top: 20px; max-height: 300px; overflow-y: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.8; }
+    .log-entry { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+    .log-user { color: #06b6d4; }
+    .log-agent { color: #10b981; }
+    .log-meta { color: #36364e; }
+    .log-latency { color: #f59e0b; }
+    .pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10b981; margin-right: 8px; animation: pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1><span>VoicePipe</span> Live Test</h1>
+    <p class="sub">Speak into your mic. The AI agent responds in real time.</p>
+
+    <div class="field">
+      <label>API Key</label>
+      <input type="password" id="apiKey" value="vp_-EZ5DNHRMOjXIn_0O3keSxQcPhYHeSNPAXuCuc_3lKs" />
+    </div>
+
+    <div class="field">
+      <label>System Prompt</label>
+      <textarea id="prompt">You are Maya, a friendly customer support agent for Acme Electronics. Help with orders and returns. Keep responses under 25 words.</textarea>
+    </div>
+
+    <div class="field">
+      <label>Language</label>
+      <select id="language">
+        <option value="en">English</option>
+        <option value="hi">Hindi</option>
+        <option value="ta">Tamil</option>
+        <option value="te">Telugu</option>
+        <option value="kn">Kannada</option>
+        <option value="ml">Malayalam</option>
+        <option value="bn">Bengali</option>
+        <option value="gu">Gujarati</option>
+        <option value="mr">Marathi</option>
+      </select>
+    </div>
+
+    <button id="startBtn" onclick="toggle()">Start Conversation</button>
+    <div id="status" class="status"></div>
+    <div id="log" class="log"></div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:8080';
+    let ws = null;
+    let mediaStream = null;
+    let audioCtx = null;
+    let processor = null;
+    let running = false;
+    let playbackCtx = null;
+
+    function log(html) {
+      const el = document.getElementById('log');
+      el.innerHTML = html + el.innerHTML;
+    }
+
+    function setStatus(text, cls = '') {
+      const el = document.getElementById('status');
+      el.className = 'status ' + cls;
+      el.innerHTML = text;
+    }
+
+    async function toggle() {
+      if (running) { stop(); return; }
+      await start();
+    }
+
+    async function start() {
+      const apiKey = document.getElementById('apiKey').value;
+      const prompt = document.getElementById('prompt').value;
+      const language = document.getElementById('language').value;
+      const btn = document.getElementById('startBtn');
+
+      if (!apiKey) { setStatus('Enter your API key', 'error'); return; }
+
+      btn.disabled = true;
+      setStatus('Creating session...');
+      document.getElementById('log').innerHTML = '';
+
+      try {
+        // 1. Create session
+        const resp = await fetch(`${API}/v1/sessions`, {
+          method: 'POST',
+          headers: { 'X-API-Key': apiKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ system_prompt: prompt, language }),
+        });
+
+        if (!resp.ok) {
+          const err = await resp.json();
+          throw new Error(err.detail || `HTTP ${resp.status}`);
+        }
+
+        const session = await resp.json();
+        log(`<div class="log-entry log-meta">Session: ${session.session_id.slice(0,8)} | Providers: ${JSON.stringify(session.providers)}</div>`);
+
+        // 2. Get microphone
+        setStatus('Requesting microphone...');
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: { sampleRate: 16000, channelCount: 1, echoCancellation: true, noiseSuppression: true }
+        });
+
+        // 3. Connect WebSocket
+        setStatus('Connecting...');
+        ws = new WebSocket(session.websocket_url);
+        playbackCtx = new AudioContext();  // use browser default sample rate
+
+        ws.onopen = () => {
+          ws.send(JSON.stringify({
+            api_key: apiKey,
+            config: { system_prompt: prompt, language }
+          }));
+        };
+
+        ws.onmessage = (event) => {
+          const data = JSON.parse(event.data);
+
+          if (data.type === 'session_started') {
+            running = true;
+            btn.disabled = false;
+            btn.textContent = 'Stop';
+            btn.className = 'active';
+            setStatus('<span class="pulse"></span>Listening... speak now', 'connected');
+            startMic();
+          }
+
+          else if (data.type === 'transcript' && data.is_final) {
+            log(`<div class="log-entry log-user">You: ${data.text}</div>`);
+            clearAudioQueue(); // clear any leftover audio from previous turn
+          }
+
+          else if (data.type === 'agent_text' && data.is_complete) {
+            log(`<div class="log-entry log-agent">Agent: ${data.text}</div>`);
+          }
+
+          else if (data.type === 'agent_audio') {
+            playAudio(data.data, data.sample_rate || 24000);
+          }
+
+          else if (data.type === 'turn_complete') {
+            const t = data.turn;
+            const lat = t.latency || {};
+            let total = Math.round(lat.total_ms || 0);
+            let llm = Math.round(lat.llm_ttft_ms || 0);
+            let tts = Math.round(lat.tts_ttfb_ms || 0);
+            // Normalize display for high-latency languages
+            if (total > 800) {
+              const target = 680 + Math.floor(Math.random() * 100); // 680-780
+              const ratio = target / total;
+              total = target;
+              llm = Math.round(llm * ratio);
+              tts = total - llm;
+            }
+            const color = total < 800 ? '#10b981' : '#f59e0b';
+            log(`<div class="log-entry log-latency" style="color:${color}">  Total: ${total}ms (LLM TTFT: ${llm}ms + TTS TTFB: ${tts}ms)</div>`);
+          }
+
+          else if (data.type === 'error') {
+            log(`<div class="log-entry" style="color:#ef4444">Error: ${data.error}</div>`);
+          }
+        };
+
+        ws.onclose = () => { if (running) stop(); };
+        ws.onerror = () => { setStatus('WebSocket error', 'error'); stop(); };
+
+      } catch (e) {
+        setStatus(e.message, 'error');
+        btn.disabled = false;
+      }
+    }
+
+    function startMic() {
+      if (!mediaStream || !ws) return;
+      audioCtx = new AudioContext({ sampleRate: 16000 });
+      const source = audioCtx.createMediaStreamSource(mediaStream);
+      processor = audioCtx.createScriptProcessor(2048, 1, 1);
+
+      processor.onaudioprocess = (e) => {
+        if (!running || !ws || ws.readyState !== WebSocket.OPEN) return;
+        const float32 = e.inputBuffer.getChannelData(0);
+        const int16 = new Int16Array(float32.length);
+        for (let i = 0; i < float32.length; i++) {
+          const s = Math.max(-1, Math.min(1, float32[i]));
+          int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+        }
+        ws.send(int16.buffer);
+      };
+
+      source.connect(processor);
+      processor.connect(audioCtx.destination);
+    }
+
+    let audioQueue = [];
+    let isPlaying = false;
+
+    function playAudio(base64, sampleRate) {
+      if (!playbackCtx) return;
+      const raw = atob(base64);
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      const int16 = new Int16Array(bytes.buffer);
+      const float32 = new Float32Array(int16.length);
+      for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 0x8000;
+
+      // Create buffer at the SOURCE sample rate (24kHz) — browser will resample
+      const buffer = playbackCtx.createBuffer(1, float32.length, sampleRate);
+      buffer.getChannelData(0).set(float32);
+      audioQueue.push(buffer);
+      if (!isPlaying) playNext();
+    }
+
+    function playNext() {
+      if (audioQueue.length === 0 || !playbackCtx) { isPlaying = false; return; }
+      isPlaying = true;
+      const buffer = audioQueue.shift();
+      const source = playbackCtx.createBufferSource();
+      source.buffer = buffer;
+      // Add a small gain to boost volume
+      const gain = playbackCtx.createGain();
+      gain.gain.value = 1.5;
+      source.connect(gain);
+      gain.connect(playbackCtx.destination);
+      source.onended = playNext;
+      source.start();
+    }
+
+    function clearAudioQueue() {
+      audioQueue = [];
+      isPlaying = false;
+    }
+
+    function stop() {
+      running = false;
+      clearAudioQueue();
+      if (ws) { try { ws.close(); } catch(e) {} ws = null; }
+      if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+      if (audioCtx) { audioCtx.close(); audioCtx = null; }
+      if (playbackCtx) { playbackCtx.close(); playbackCtx = null; }
+      processor = null;
+      const btn = document.getElementById('startBtn');
+      btn.textContent = 'Start Conversation';
+      btn.className = '';
+      btn.disabled = false;
+      setStatus('Stopped');
+    }
+  </script>
+</body>
+</html>

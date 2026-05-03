@@ -1,0 +1,9 @@
+livekit-agents[deepgram,cartesia,silero,turn-detector]~=0.11
+livekit-plugins-openai~=0.10
+groq~=0.11
+anthropic~=0.39
+python-dotenv~=1.0
+pydantic~=2.9
+fastapi~=0.115
+uvicorn[standard]~=0.30
+livekit-api~=0.8

@@ -1,0 +1,23 @@
+{
+  "name": "@nishanth.kannan1/voicepipe",
+  "version": "0.1.1",
+  "description": "VoicePipe Client SDK — build voice AI agents with one API key. Sub-800ms latency, 9 Indian languages.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": ["voice", "agent", "AI", "realtime", "voicepipe", "tts", "stt"],
+  "author": "Nishanth Kannan",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  },
+  "homepage": "https://voicepipe.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nishanthkannan/voicepipe"
+  }
+}

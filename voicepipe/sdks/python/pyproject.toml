@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "voicepipe-client"
+version = "0.1.0"
+description = "VoicePipe Client SDK — build voice AI agents with one API key"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Nishanth Kannan" }]
+keywords = ["voice", "agent", "AI", "realtime", "voicepipe"]
+dependencies = [
+    "httpx>=0.25",
+    "websockets>=12.0",
+    "sounddevice>=0.4",
+    "numpy>=1.24",
+]
+
+[project.urls]
+Homepage = "https://voicepipe.io"
+Documentation = "https://docs.voicepipe.io"
+
+[tool.hatch.build.targets.wheel]
+packages = ["voicepipe_client"]

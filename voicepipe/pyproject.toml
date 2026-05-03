@@ -1,0 +1,110 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "voicepipe"
+version = "0.2.0"
+description = "Ultra-low-latency voice agent pipeline SDK — sub-800ms response times with Indian language support"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [
+    { name = "Nishanth Kannan" },
+]
+keywords = ["voice", "agent", "pipeline", "low-latency", "tts", "stt", "llm", "realtime"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+dependencies = [
+    "httpx>=0.25",
+    "websockets>=12.0",
+    "pydantic>=2.0",
+]
+
+[project.optional-dependencies]
+# ── STT providers ──
+deepgram = []         # uses websockets (already in deps)
+assemblyai = []       # uses websockets (already in deps)
+azure-stt = ["azure-cognitiveservices-speech>=1.35"]
+whisper = []          # uses httpx (already in deps)
+
+# ── LLM providers ──
+groq = ["groq>=0.11"]
+openai = ["openai>=1.0"]
+anthropic = ["anthropic>=0.39"]
+cerebras = []         # uses httpx (already in deps)
+together = []         # uses httpx (already in deps)
+
+# ── TTS providers ──
+cartesia = []         # uses httpx (already in deps)
+sarvam = ["miniaudio>=1.55"]
+elevenlabs = []       # uses httpx (already in deps)
+azure-tts = []        # uses httpx (already in deps)
+playht = []           # uses httpx (already in deps)
+deepgram-tts = []     # uses httpx (already in deps)
+
+# ── Bundles ──
+# Managed API server (Phase 1 — in-memory)
+server = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+]
+
+# Production server (Phase 2 — PostgreSQL + webhooks)
+server-pro = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy[asyncio]>=2.0",
+    "asyncpg>=0.29",
+    "aiosqlite>=0.20",
+    "alembic>=1.13",
+]
+
+# Local demo (mic/speaker)
+demo = [
+    "sounddevice>=0.4",
+    "numpy>=1.24",
+]
+
+# Recommended stack (fastest pipeline)
+recommended = [
+    "voicepipe[groq,sarvam]",
+]
+
+# All providers + server
+all = [
+    "voicepipe[groq,anthropic,sarvam,server-pro,demo]",
+]
+
+# Development
+dev = [
+    "voicepipe[all]",
+    "pytest>=7.0",
+    "pytest-asyncio>=0.21",
+    "ruff>=0.1",
+]
+
+[project.scripts]
+voicepipe-server = "voicepipe.api.server:app"
+
+[project.urls]
+Homepage = "https://github.com/nishanthkannan/voicepipe"
+Documentation = "https://github.com/nishanthkannan/voicepipe#readme"
+
+[tool.hatch.build.targets.wheel]
+packages = ["voicepipe"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
